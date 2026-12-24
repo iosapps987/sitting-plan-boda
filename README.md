@@ -9,7 +9,8 @@ Es un único archivo, `index.html`. Se puede abrir en el navegador o publicar co
 
 ## Dónde se guardan los datos
 
-Fuera de Claude, los cambios se guardan **solo en el navegador** de cada persona. No hay lista compartida.
+Con `config.js` sin rellenar, los cambios se guardan **solo en el navegador** de cada persona.
+Para tener una lista compartida y protegida con clave, sigue [FIREBASE.md](FIREBASE.md).
 Para pasar datos de un sitio a otro: **Exportar → Descargar copia de seguridad** y después **Restaurar una copia**.
 
 No subas copias de seguridad ni listas de invitados a este repositorio.

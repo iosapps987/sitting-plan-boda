@@ -163,6 +163,8 @@ dialog form{display:grid;gap:10px}
 <dialog id="dlg"></dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="firebase.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -901,9 +903,13 @@ function startLocal(){
 }
 async function start(){
   render();
-  if (!window.claude?.use) return startLocal();
-  window.claude.use('downloads').then(d => downloads = d).catch(()=>{});
-  db = await window.claude.use('db').catch(()=>null);
+  if (window.claude?.use){
+    window.claude.use('downloads').then(d => downloads = d).catch(()=>{});
+    db = await window.claude.use('db').catch(()=>null);
+  } else if (window.FIREBASE_CONFIG){
+    try { db = await window.connectFirebase(window.FIREBASE_CONFIG); }
+    catch (e) { console.error(e); slow = true; renderBanner(); toast('No se ha podido conectar con la lista compartida. Recarga la página.'); return; }
+  }
   if (!db) return startLocal();
   store = 'db';
   const got = {}, timer = setTimeout(()=>{ slow = true; renderBanner(); }, 10000);

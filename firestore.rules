@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo quien ha entrado con la clave puede ver y cambiar la lista
+    match /{col}/{id} {
+      allow read, write: if col in ['guests', 'tables', 'meta']
+        && request.auth != null
+        && request.auth.token.email == 'invitados@sitting-plan.boda';
+    }
+  }
+}
