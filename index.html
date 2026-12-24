@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sitting plan de boda</title>
+<meta name="claude:search" content="Organizador de mesas para una boda (seating chart). Se importa la lista de invitados, se colocan mesas en el plano del salón y se sienta a cada persona arrastrando su tarjetón. Avisa de quién no debe compartir mesa, cuenta menús y descarga el plano en PDF y la lista por mesas.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,500&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* Idea: el salón visto desde arriba, con un tarjetón de sitio por cada silla */
+:root{
+  --bg:#e8edea; --panel:#fbfcfb; --ink:#18241f; --muted:#596862; --line:#cbd6d0;
+  --accent:#9d1f4d; --on-accent:#fff; --linen:#fff; --floor:#dfe7e2; --warn:#a24b00; --warn-bg:#fff0dc;
+  --display:"Bodoni Moda",Didot,"Times New Roman",serif; --body:Figtree,"Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark; --bg:#101714; --panel:#18221e; --ink:#e7eee9; --muted:#9cada5; --line:#31423a;
+  --accent:#ee7ea6; --on-accent:#27040f; --linen:#24332c; --floor:#141d19; --warn:#ffb866; --warn-bg:#3a2708;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark; --bg:#101714; --panel:#18221e; --ink:#e7eee9; --muted:#9cada5; --line:#31423a;
+  --accent:#ee7ea6; --on-accent:#27040f; --linen:#24332c; --floor:#141d19; --warn:#ffb866; --warn-bg:#3a2708;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--body);display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+button.link{background:none;border:0;padding:2px 4px;color:var(--accent);text-decoration:underline}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0;width:100%}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+#title{font:italic 500 26px/1.2 var(--display);border:0;border-bottom:1px dashed transparent;border-radius:0;background:none;padding:0;width:min(340px,100%)}
+#title:hover,#title:focus{border-bottom-color:var(--line)}
+#stats{display:flex;flex-wrap:wrap;gap:4px 18px;font-variant-numeric:tabular-nums;color:var(--muted);margin:0}
+#stats b{color:var(--ink);font:500 21px var(--display);margin-right:4px}
+#stats .bad,#stats .bad b{color:var(--warn)}
+header .actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.banner{padding:8px 16px;background:var(--warn-bg);color:var(--ink);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.tabs{display:none}
+main{flex:1;display:grid;grid-template-columns:300px 1fr;min-height:0}
+aside{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--panel)}
+.aside-head{padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+#list{overflow:auto;flex:1;padding:0 12px 80px}
+#list h3{font:700 13px var(--body);margin:14px 0 6px;display:flex;align-items:center;gap:6px}
+#list h3 small{color:var(--muted);font-weight:400}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--g);flex:none}
+.card{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin-bottom:5px;border-radius:3px;border-top:3px solid var(--g);padding:5px 10px;touch-action:manipulation;user-select:none}
+.card span{flex:1;min-width:0;overflow-wrap:anywhere}
+.card small{color:var(--muted);font-size:12px;text-align:right}
+.card.sel{background:var(--accent);color:var(--on-accent)}
+.card.sel small{color:inherit}
+.empty{color:var(--muted);padding:14px 0}
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;align-items:center}
+.toolbar .sp{margin-left:auto}
+#scroller{flex:1;overflow:auto;padding:0 12px 90px;min-height:0}
+#sizer{position:relative;margin:0 auto}
+#plan{position:absolute;left:0;top:0;width:1240px;height:880px;transform-origin:0 0;background:var(--floor);border:2px solid var(--muted);border-radius:4px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:40px 40px}
+.tbl{position:absolute;width:0;height:0}
+.top{position:absolute;transform:translate(-50%,-50%);background:var(--linen);border:1.5px solid var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;cursor:grab;padding:4px;box-shadow:0 3px 10px #0002;border-radius:8px}
+.top:hover{border-color:var(--accent)}
+.top strong{font:italic 500 19px/1.15 var(--display);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top small{color:var(--muted);font-variant-numeric:tabular-nums}
+.round .top{border-radius:50%}
+.floor .top{background:repeating-conic-gradient(var(--linen) 0 25%,transparent 0 50%) 0 0/48px 48px;box-shadow:none;border-style:dashed}
+.floor .top strong{background:var(--floor);padding:2px 10px;font-size:22px}
+.tbl.open .top{border:3px solid var(--accent)}
+.tbl.clash .top{border:3px solid var(--warn);background:var(--warn-bg)}
+.seat{position:absolute;transform:translate(-50%,-50%);width:70px;height:42px;padding:0 3px;font-size:12.5px;line-height:1.1;border-radius:15px;border:2px solid var(--g);user-select:none}
+.seat span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.seat.free{border:1.5px dashed var(--muted);background:transparent;width:30px;height:30px;border-radius:50%;color:var(--muted)}
+.seat.sel{background:var(--accent);color:var(--on-accent)}
+.seat.clash{background:var(--warn-bg);border-color:var(--warn)}
+.placing .seat.free{border-color:var(--accent);color:var(--accent)}
+.over{outline:3px solid var(--accent);outline-offset:2px}
+#ghost{position:fixed;z-index:30;pointer-events:none;background:var(--accent);color:var(--on-accent);padding:5px 12px;border-radius:3px;transform:translate(-50%,-130%);box-shadow:0 4px 14px #0004}
+#selbar,#toast{position:fixed;left:50%;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 24px);box-shadow:0 6px 20px #0004}
+#selbar{bottom:14px} #toast{bottom:74px}
+#selbar button,#toast button{color:var(--ink)}
+#panel{position:absolute;right:12px;top:52px;bottom:12px;width:272px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;box-shadow:0 8px 28px #0003;z-index:5;display:flex;flex-direction:column;gap:10px}
+#panel h2{font:italic 500 21px var(--display);margin:0;flex:1}
+#panel ol{margin:0;padding-left:22px}
+#panel li{margin-bottom:3px;clear:both}
+#panel li button{float:right}
+label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
+label>input,label>select,label>textarea{color:var(--ink);font-size:15px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h2{font:italic 500 24px var(--display);margin:0 0 12px}
+dialog form{display:grid;gap:10px}
+.checks{max-height:140px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+.checks label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+.checks input{width:auto}
+.note{font-size:13px;color:var(--muted);margin:0}
+@media (max-width:800px){
+  header{padding:8px 16px;gap:6px}
+  header .actions{margin-left:0}
+  #stats b{font-size:17px}
+  .tabs{display:flex;gap:8px;padding:8px 16px 0}
+  .tabs button{flex:1}
+  .tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+  main{grid-template-columns:1fr;grid-template-rows:1fr;min-height:420px}
+  body[data-tab="plan"] aside,body[data-tab="list"] .stage{display:none}
+  aside{border:0}
+  #panel{left:12px;width:auto;top:auto;max-height:65%}
+  .toolbar{padding:8px 16px;flex-wrap:nowrap;overflow-x:auto}
+  .toolbar button{flex:none}
+}
+</style>
+</head>
+<body data-tab="plan">
+<header>
+  <input id="title" aria-label="Nombre de la boda" value="Nuestra boda" autocomplete="off">
+  <p id="stats"></p>
+  <div class="actions">
+    <button id="undo" disabled>Deshacer</button>
+    <button id="export">Exportar</button>
+  </div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<nav class="tabs">
+  <button data-tab="plan" aria-pressed="true">Plano</button>
+  <button data-tab="list" aria-pressed="false">Invitados</button>
+</nav>
+<main>
+  <aside data-drop="unseat">
+    <div class="aside-head">
+      <div class="row"><button id="add" class="primary">Añadir invitado</button><button id="import">Pegar lista</button></div>
+      <input id="q" type="search" placeholder="Buscar por nombre o grupo" aria-label="Buscar invitado">
+      <select id="filter" aria-label="Qué invitados ver">
+        <option value="unseated">Sin mesa</option>
+        <option value="all">Todos los que asisten</option>
+        <option value="pending">Pendientes de confirmar</option>
+        <option value="no">No asisten</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <section class="stage">
+    <div class="toolbar">
+      <button data-new="round">+ Mesa redonda</button>
+      <button data-new="rect">+ Mesa larga</button>
+      <button data-new="head">+ Presidencial</button>
+      <button data-new="floor">+ Pista</button>
+      <button id="auto" class="sp">Sentar al resto</button>
+      <button id="zout" aria-label="Alejar">−</button>
+      <button id="zin" aria-label="Acercar">+</button>
+    </div>
+    <div id="scroller"><div id="sizer"><div id="plan"></div></div></div>
+    <div id="panel" hidden></div>
+  </section>
+</main>
+<div id="selbar" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const clone = o => JSON.parse(JSON.stringify(o));
+const COLORS = ['#c2416b','#2f7d8c','#b8860b','#5b5fc7','#3f8f4f','#c4622d','#8a4fa8','#6b7a86'];
+const MENUS = ['Normal','Vegetariano','Vegano','Sin gluten','Sin lactosa','Infantil','Otro'];
+const STATUS = {si:'Confirmado', pendiente:'Pendiente de confirmar', no:'No asiste'};
+const LS = 'sitting-plan-v1';
+
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(props||{})){
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e[k] = v;
+    else if (k === 'class') e.className = v;
+    else if (k === 'g') e.style.setProperty('--g', v);
+    else if (k in e && typeof v !== 'string') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+
+/* ---------- datos ---------- */
+let S = {guests:{}, tables:{}, meta:{title:'Nuestra boda'}};
+let mode = 'loading';           // loading | demo | real
+let store = 'none';             // db | local
+let selected = null, openTable = null, zoom = null, history = [], readOnly = false, slow = false;
+
+const mkTable = (shape,name,seats,x,y) => ({shape,name,seats,x,y});
+function starterTables(){
+  return {
+    head: mkTable('head','Novios',6,620,120),
+    t1: mkTable('round','Mesa 1',8,200,380), t2: mkTable('round','Mesa 2',8,1040,380),
+    t3: mkTable('round','Mesa 3',8,200,690), t4: mkTable('round','Mesa 4',8,1040,690),
+    pista: mkTable('floor','Pista de baile',0,620,520)
+  };
+}
+function demo(){
+  const guests = {};
+  const rows = [
+    ['Lucía (novia)','Novios','head',2],['Marcos (novio)','Novios','head',3],['Carmen Ruiz','Novios','head',1],['Antonio Gil','Novios','head',4],
+    ['Elena Ruiz','Familia de la novia','t1',0],['Javier Ruiz','Familia de la novia','t1',1],['Abuela Pilar','Familia de la novia','t1',2],['Tío Ramón','Familia de la novia','t1',3],['Tía Rosa','Familia de la novia','t1',4],
+    ['Sergio Gil','Familia del novio','t2',0],['Paula Gil','Familia del novio','t2',1],['Abuelo José','Familia del novio','t2',2],['Tía Marisa','Familia del novio','t2',3],
+    ['Andrea López','Amigos de la uni','t3',0],['Diego Martín','Amigos de la uni','t3',1],['Nuria Sanz','Amigos de la uni','t3',2],['Hugo Vega','Amigos de la uni'],['Irene Mora','Amigos de la uni'],['Pablo Cano','Amigos de la uni'],
+    ['Laura Peña','Trabajo'],['Óscar Díaz','Trabajo'],['Marta Soler','Trabajo'],['Iván Ramos','Trabajo'],
+    ['Leo Ruiz','Peques'],['Vera Gil','Peques']
+  ];
+  rows.forEach(([name,group,table,seat],i) => guests['d'+i] = {name, group, menu: group==='Peques'?'Infantil':i===7?'Sin gluten':i===15?'Vegetariano':'Normal', status: i===18||i===22?'pendiente':'si', table: table||null, seat: seat??null, avoid: []});
+  return {guests, tables: starterTables(), meta:{title:'Lucía y Marcos'}};
+}
+
+const groups = () => [...new Set(Object.values(S.guests).map(g => g.group||'Sin grupo'))].sort((a,b)=>a.localeCompare(b,'es'));
+let colorMap = {};
+const colorOf = g => colorMap[g.group||'Sin grupo'];
+const byName = (a,b) => S.guests[a].name.localeCompare(S.guests[b].name,'es');
+
+function seating(){
+  const map = {}, placed = new Set();
+  for (const [id,t] of Object.entries(S.tables)) map[id] = Array(t.seats).fill(null);
+  const ids = Object.keys(S.guests).filter(id => S.guests[id].status!=='no' && map[S.guests[id].table]).sort();
+  const later = [];
+  for (const id of ids){
+    const g = S.guests[id], arr = map[g.table];
+    if (Number.isInteger(g.seat) && g.seat>=0 && g.seat<arr.length && !arr[g.seat]) { arr[g.seat]=id; placed.add(id); }
+    else later.push(id);
+  }
+  for (const id of later){
+    const arr = map[S.guests[id].table], i = arr.indexOf(null);
+    if (i>=0){ arr[i]=id; placed.add(id); }
+  }
+  return {map, placed};
+}
+const hates = (a,b) => (S.guests[a].avoid||[]).includes(b) || (S.guests[b].avoid||[]).includes(a);
+function clashes(map){
+  const out = [];
+  for (const [t,arr] of Object.entries(map)){
+    const ids = arr.filter(Boolean);
+    ids.forEach((a,i) => ids.slice(i+1).forEach(b => { if (hates(a,b)) out.push({t,a,b}); }));
+  }
+  return out;
+}
+
+/* ---------- guardar ---------- */
+let db = null, saved = {}, queue = new Map(), active = new Set(), downloads = null;
+const stable = o => JSON.stringify(o, (k,v) => v && typeof v==='object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])) : v);
+const flat = s => {
+  const o = {'meta/plan': s.meta};
+  for (const k in s.guests) o['guests/'+k] = s.guests[k];
+  for (const k in s.tables) o['tables/'+k] = s.tables[k];
+  return o;
+};
+function persist(){
+  if (mode !== 'real') return;
+  if (store === 'local') { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { toast('Este navegador no deja guardar. Exporta una copia.'); } return; }
+  const now = flat(S);
+  for (const p in now){ const j = stable(now[p]); if (saved[p] !== j){ saved[p]=j; queue.set(p, j); } }
+  for (const p in saved) if (!(p in now)){ delete saved[p]; queue.set(p, null); }
+  pump();
+}
+function pump(){
+  for (const [p,j] of queue){
+    if (active.size >= 4) return;
+    if (active.has(p)) continue;
+    queue.delete(p); active.add(p);
+    write(p,j).finally(() => { active.delete(p); pump(); });
+  }
+}
+async function write(p, j, retry = true){
+  try { j === null ? await db.doc(p).delete() : await db.doc(p).set(JSON.parse(j)); }
+  catch (e) {
+    if (retry && (e.code==='unavailable' || e.code==='resource_exhausted')){
+      await new Promise(r => setTimeout(r, 800 + Math.random()*800));
+      if (!queue.has(p)) return write(p, j, false);
+      return;
+    }
+    if (e.code === 'invalid_argument') readOnly = true;
+    else toast(e.code==='quota_exceeded' ? 'No queda espacio para guardar. Borra invitados o mesas.' : 'No se ha podido guardar. Revisa la conexión y exporta una copia.');
+    delete saved[p]; render();
+  }
+}
+
+function change(fn){
+  if (mode === 'loading') return;
+  history.push(JSON.stringify(S)); if (history.length>50) history.shift();
+  fn(); persist(); render();
+}
+$('undo').onclick = () => { if (!history.length) return; S = JSON.parse(history.pop()); selected=null; persist(); render(); };
+
+/* ---------- acciones ---------- */
+function place(id, tableId, seat){
+  const {map, placed} = seating();
+  const arr = map[tableId]; if (!arr) return;
+  if (seat == null) seat = arr.indexOf(null);
+  if (seat < 0){ toast(`${S.tables[tableId].name} está completa. Añade una silla o elige otra mesa.`); return; }
+  const other = arr[seat];
+  if (other === id){ selected=null; render(); return; }
+  change(() => {
+    const g = S.guests[id];
+    if (other){
+      const o = S.guests[other];
+      o.table = placed.has(id) ? g.table : null;
+      o.seat = placed.has(id) ? map[g.table].indexOf(id) : null;
+    }
+    g.table = tableId; g.seat = seat; if (g.status==='no') g.status='si';
+    selected = null;
+  });
+  const c = clashes(seating().map).find(c => c.a===id || c.b===id);
+  if (c) toast(`Ojo: ${S.guests[c.a].name} y ${S.guests[c.b].name} no deberían compartir mesa.`, true);
+}
+const unseat = id => change(() => { S.guests[id].table=null; S.guests[id].seat=null; selected=null; });
+
+function rotate(id){
+  change(() => {
+    const t = S.tables[id]; t.rot = ((t.rot||0)+90)%360;
+    // que la mesa girada no se salga del salón
+    const g = geometry(t);
+    const hx = Math.max(g.w/2, ...g.pts.map(p=>Math.abs(p[0])+35)) + 8, hy = Math.max(g.h/2, ...g.pts.map(p=>Math.abs(p[1])+21)) + 8;
+    t.x = Math.round(Math.min(1240-hx, Math.max(hx, t.x))); t.y = Math.round(Math.min(880-hy, Math.max(hy, t.y)));
+  });
+}
+function autoSeat(){
+  const {map, placed} = seating();
+  const todo = Object.keys(S.guests).filter(id => S.guests[id].status!=='no' && !placed.has(id));
+  if (!todo.length){ toast('Todo el mundo tiene ya su sitio.'); return; }
+  const byGroup = {};
+  todo.forEach(id => (byGroup[S.guests[id].group||'Sin grupo'] ||= []).push(id));
+  let left = 0;
+  change(() => {
+    for (const [group, ids] of Object.entries(byGroup).sort((a,b)=>b[1].length-a[1].length)){
+      let remaining = ids.length;
+      for (const id of ids){
+        const options = Object.keys(S.tables).filter(t => {
+          const s = S.tables[t].shape;
+          return s!=='head' && s!=='floor' && map[t].includes(null) && !map[t].some(o => o && hates(o,id));
+        }).map(t => {
+          const same = map[t].filter(o => o && (S.guests[o].group||'Sin grupo')===group).length;
+          const free = map[t].filter(o => !o).length;
+          const empty = free === map[t].length;
+          return {t, score: same*1000 + (free>=remaining?300:0) + (empty?100:0) + free};
+        }).sort((a,b)=>b.score-a.score);
+        remaining--;
+        if (!options.length){ left++; continue; }
+        const t = options[0].t, i = map[t].indexOf(null);
+        map[t][i] = id; S.guests[id].table = t; S.guests[id].seat = i;
+      }
+    }
+  });
+  toast(left ? `Faltan sillas para ${left}. Añade otra mesa y vuelve a pulsar.` : `Sentados ${todo.length} invitados por grupos.`, true);
+}
+
+function addTable(shape){
+  const ts = Object.values(S.tables);
+  let n = 1; while (ts.some(t => t.name === 'Mesa '+n)) n++;
+  const sc = $('scroller'), z = zoom || 1;
+  const x = Math.round(Math.min(1100, Math.max(140, (sc.scrollLeft + Math.min(sc.clientWidth, 1240*z)/2)/z)));
+  const y = Math.round(Math.min(760, Math.max(120, (sc.scrollTop + sc.clientHeight/2)/z)));
+  const id = uid();
+  const def = {round:['Mesa '+n,8], rect:['Mesa '+n,10], head:['Novios',6], floor:['Pista de baile',0]}[shape];
+  change(() => { S.tables[id] = mkTable(shape, def[0], def[1], x, y); openTable = id; });
+}
+
+/* ---------- dibujo ---------- */
+function geometry(t){
+  const n = t.seats, pts = [];
+  if (t.shape === 'floor') return {w:300, h:200, pts};
+  if (t.shape === 'round'){
+    const R = Math.max(107, n*84/(2*Math.PI)), d = (R-39)*2;
+    for (let i=0;i<n;i++){ const a = -Math.PI/2 + i*2*Math.PI/n; pts.push([Math.cos(a)*R, Math.sin(a)*R]); }
+    return {w:d, h:d, pts};
+  }
+  // mesas largas: se calculan tumbadas y se giran las posiciones, así los tarjetones siguen derechos
+  const rot = t.rot || 0, vertical = rot % 180 !== 0;
+  const pitch = vertical ? 46 : 74, depth = vertical ? 92 : 70, off = vertical ? 87 : 62;
+  const cols = t.shape==='head' ? n : Math.ceil(n/2), len = Math.max(140, cols*pitch);
+  for (let i=0;i<n;i++){
+    const top = t.shape==='head' || i<cols, k = top ? i : i-cols, row = top ? cols : n-cols;
+    const x = (k-(row-1)/2)*pitch, y = top ? -off : off;
+    pts.push(rot===90 ? [-y,x] : rot===180 ? [-x,-y] : rot===270 ? [y,-x] : [x,y]);
+  }
+  return vertical ? {w:depth, h:len, pts} : {w:len, h:depth, pts};
+}
+const first = name => name.replace(/\s*\(.*\)/,'').split(' ').slice(0, /^(tí[oa]|abuel[oa])\b/i.test(name)?2:1).join(' ');
+
+function renderPlan(seat, bad){
+  const plan = $('plan');
+  const focus = document.activeElement?.closest?.('#plan [data-key]')?.dataset.key;
+  plan.classList.toggle('placing', !!selected);
+  plan.replaceChildren(...Object.entries(S.tables).sort((a,b)=>(a[1].shape!=='floor')-(b[1].shape!=='floor')).map(([id,t]) => {
+    const g = geometry(t), arr = seat.map[id];
+    const el = h('div', {class:`tbl ${t.shape}${openTable===id?' open':''}${bad.tables.has(id)?' clash':''}`, style:`left:${t.x}px;top:${t.y}px`});
+    el.append(h('button', {class:'top', style:`width:${g.w}px;height:${g.h}px`, 'data-table':id, 'data-key':id,
+        'aria-label':`${t.name}. Pulsa para editar, flechas para mover`},
+      h('strong', null, t.name), t.shape==='floor' ? null : h('small', null, `${arr.filter(Boolean).length} de ${t.seats}`)));
+    g.pts.forEach(([x,y],i) => {
+      const gid = arr[i], p = gid && S.guests[gid];
+      el.append(h('button', {
+        class:`seat${p?'':' free'}${gid&&gid===selected?' sel':''}${bad.guests.has(gid)?' clash':''}`,
+        style:`left:${x}px;top:${y}px`, g: p?colorOf(p):null,
+        'data-table':id, 'data-seat':String(i), 'data-guest':gid, 'data-key':id+':'+i,
+        title: p ? `${p.name} · ${p.group||'Sin grupo'}${p.menu!=='Normal'?' · '+p.menu:''}` : 'Silla libre',
+        'aria-label': p ? p.name : `Silla libre ${i+1} en ${t.name}`
+      }, p ? h('span',null,p.name) : String(i+1)));
+    });
+    return el;
+  }));
+  if (focus) plan.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
+  applyZoom();
+}
+function applyZoom(){
+  const w = $('scroller').clientWidth - 24;
+  if (!w || w < 0) return;
+  const z = zoom || Math.min(1.1, Math.max(.6, w/1240));
+  $('plan').style.transform = `scale(${z})`;
+  $('sizer').style.width = 1240*z+'px'; $('sizer').style.height = 880*z+'px';
+}
+const setZoom = f => { const cur = $('sizer').offsetWidth/1240 || 1; zoom = Math.min(1.6, Math.max(.35, cur*f)); applyZoom(); };
+$('zin').onclick = () => setZoom(1.2);
+$('zout').onclick = () => setZoom(1/1.2);
+addEventListener('resize', applyZoom);
+
+function renderList(seat){
+  const q = $('q').value.trim().toLocaleLowerCase('es'), f = $('filter').value;
+  const ids = Object.keys(S.guests).filter(id => {
+    const g = S.guests[id];
+    if (q) return (g.name+' '+g.group).toLocaleLowerCase('es').includes(q);
+    if (f==='unseated') return g.status!=='no' && !seat.placed.has(id);
+    if (f==='all') return g.status!=='no';
+    return g.status === (f==='no'?'no':'pendiente');
+  }).sort(byName);
+  const out = [];
+  for (const name of groups()){
+    const mine = ids.filter(id => (S.guests[id].group||'Sin grupo')===name);
+    if (!mine.length) continue;
+    out.push(h('h3', {g:colorMap[name]}, h('span',{class:'dot'}), name, h('small',null,String(mine.length))));
+    for (const id of mine){
+      const g = S.guests[id];
+      const info = [seat.placed.has(id) ? S.tables[g.table].name : '', g.menu!=='Normal'?g.menu:'', g.status==='pendiente'?'por confirmar':g.status==='no'?'no viene':''].filter(Boolean).join(' · ');
+      out.push(h('button', {class:'card'+(selected===id?' sel':''), g:colorOf(g), 'data-guest':id}, h('span',null,g.name), h('small',null,info)));
+    }
+  }
+  if (!out.length) out.push(h('p', {class:'empty'},
+    mode==='loading' ? 'Cargando tu lista…' :
+    !Object.keys(S.guests).length ? 'Tu lista está vacía. Pulsa «Pegar lista» para añadir a todos de golpe.' :
+    q ? 'Nadie coincide con la búsqueda.' : f==='unseated' ? 'Todo el mundo tiene mesa. Cambia el filtro para ver la lista completa.' : 'No hay nadie en este apartado.'));
+  $('list').replaceChildren(...out);
+}
+
+function renderStats(seat, cl){
+  const going = Object.values(S.guests).filter(g => g.status!=='no').length;
+  const chairs = Object.values(S.tables).reduce((n,t)=>n+t.seats,0);
+  const pend = Object.values(S.guests).filter(g => g.status==='pendiente').length;
+  const stat = (n,label,bad) => h('span', {class:bad?'bad':null}, h('b',null,String(n)), label);
+  $('stats').replaceChildren(...(mode==='loading' ? ['Cargando tu plano…'] : [
+    stat(going,'invitados'), stat(seat.placed.size,'sentados'), stat(going-seat.placed.size,'sin mesa'),
+    stat(chairs-seat.placed.size,'sillas libres'), pend?stat(pend,'por confirmar'):null,
+    cl.length?stat(cl.length, cl.length===1?'conflicto':'conflictos', true):null
+  ].filter(Boolean)));
+}
+
+function renderPanel(seat){
+  const p = $('panel'), t = S.tables[openTable];
+  if (!t){ openTable=null; p.hidden = true; p.replaceChildren(); return; }
+  if (p.dataset.id === openTable && p.contains(document.activeElement) && document.activeElement.tagName==='INPUT') return;
+  const id = openTable, arr = seat.map[id];
+  p.dataset.id = id; p.hidden = false;
+  const taken = arr.filter(Boolean).length;
+  const setSeats = n => {
+    if (n<1 || n>30) return;
+    if (n<taken){ toast('Quita antes a alguien de la mesa.'); return; }
+    change(() => {
+      arr.filter(Boolean).forEach(g => S.guests[g].seat = arr.indexOf(g));
+      let free = 0;
+      arr.forEach((g,i) => { if (g && i>=n){ while (arr[free] && free<n) free++; S.guests[g].seat = free++; } });
+      S.tables[id].seats = n;
+    });
+  };
+  p.replaceChildren(
+    h('div',{class:'row'}, h('h2',null, t.shape==='floor'?'Zona del salón':'Mesa'), h('button',{style:'flex:none', onclick:()=>{openTable=null; render();}}, 'Cerrar')),
+    h('label', null, 'Nombre', h('input', {id:'tname', value:t.name, maxlength:'30', onchange:e => change(()=>{ S.tables[id].name = e.target.value.trim() || t.name; })})),
+    ...(t.shape==='floor' ? [] : [
+      h('label', null, 'Forma', h('select', {id:'tshape', onchange:e => change(()=>{ S.tables[id].shape = e.target.value; })},
+        [['round','Redonda'],['rect','Larga'],['head','Presidencial (sillas a un lado)']].map(([v,l]) => h('option',{value:v, selected:t.shape===v}, l)))),
+      h('div',{class:'row'}, h('button',{onclick:()=>setSeats(t.seats-1), 'aria-label':'Quitar una silla'},'− silla'), h('span',{style:'text-align:center'},`${t.seats} sillas`), h('button',{onclick:()=>setSeats(t.seats+1), 'aria-label':'Añadir una silla'},'+ silla')),
+      t.shape==='round' ? null : h('button',{onclick:()=>rotate(id)}, 'Girar mesa 90°'),
+      taken ? h('ol', null, arr.map((g,i) => g && h('li',{value:i+1}, S.guests[g].name, h('button',{class:'link', onclick:()=>unseat(g)},'Quitar')))) : h('p',{class:'note'},'Mesa vacía. Elige a alguien de la lista y toca una silla.'),
+    ]),
+    h('button', {onclick:() => {
+      change(() => {
+        Object.values(S.guests).forEach(g => { if (g.table===id){ g.table=null; g.seat=null; } });
+        delete S.tables[id]; openTable=null;
+      });
+      toast(`${t.name} eliminada.`, true);
+    }}, t.shape==='floor'?'Eliminar':'Eliminar mesa')
+  );
+}
+
+function renderSelbar(seat){
+  const bar = $('selbar'), g = S.guests[selected];
+  if (!g){ selected=null; bar.hidden = true; return; }
+  const id = selected;
+  bar.hidden = false;
+  bar.replaceChildren(h('span',null, h('b',null,g.name), ' · toca una silla o mesa'),
+    seat.placed.has(id) ? h('button',{onclick:()=>unseat(id)},'Quitar de la mesa') : null,
+    h('button',{onclick:()=>editGuest(id)},'Editar'),
+    h('button',{onclick:()=>{selected=null; render();}},'Cancelar'));
+}
+
+function renderBanner(){
+  const b = $('banner');
+  let kids = null;
+  if (mode==='demo') kids = [h('span',null,'Esto es un ejemplo para que pruebes. Aquí no se guarda nada.'), h('button',{class:'primary', onclick:()=>startReal()},'Empezar con mi lista')];
+  else if (readOnly) kids = [h('span',null,'No tienes permiso para guardar cambios en este plano. Pide a quien lo creó que te invite como editor.')];
+  else if (mode==='loading' && slow) kids = [h('span',null,'No se puede acceder a tus datos todavía. Seguimos intentándolo.')];
+  else if (mode==='real' && store==='local') kids = [h('span',null,'Los cambios se guardan solo en este navegador.')];
+  b.hidden = !kids;
+  if (kids) b.replaceChildren(...kids);
+}
+
+function render(){
+  colorMap = Object.fromEntries(groups().map((g,i) => [g, COLORS[i%COLORS.length]]));
+  const seat = seating(), cl = clashes(seat.map);
+  const bad = {tables:new Set(cl.map(c=>c.t)), guests:new Set(cl.flatMap(c=>[c.a,c.b]))};
+  if (document.activeElement !== $('title')) $('title').value = S.meta.title;
+  $('undo').disabled = !history.length;
+  renderPlan(seat,bad); renderList(seat); renderStats(seat,cl); renderPanel(seat); renderSelbar(seat); renderBanner();
+}
+
+function startReal(then = importDialog){
+  mode = 'real'; history = []; selected = openTable = null;
+  S = {guests:{}, tables:starterTables(), meta:{title:'Nuestra boda'}};
+  persist(); render(); then();
+}
+
+let toastTimer;
+function toast(msg, undo){
+  const t = $('toast');
+  t.replaceChildren(h('span',null,msg), undo ? h('button',{onclick:()=>{ $('undo').click(); t.hidden=true; }},'Deshacer') : '');
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.hidden=true, 6000);
+}
+
+/* ---------- diálogos ---------- */
+function dialog(title, ...body){
+  const d = $('dlg');
+  d.replaceChildren(h('h2',null,title), ...body);
+  if (!d.open) d.showModal();
+}
+const closeBtn = (label='Cancelar') => h('button',{type:'button', onclick:()=>$('dlg').close()}, label);
+
+function editGuest(id){
+  if (mode==='loading') return;
+  const g = S.guests[id] || {name:'', group:'', menu:'Normal', status:'si', table:null, seat:null, avoid:[]};
+  const name = h('input',{id:'f-name', value:g.name, required:true, maxlength:'60', autocomplete:'off'});
+  const names = [...new Set([...Object.values(S.guests).map(x=>x.group).filter(Boolean), 'Familia de la novia','Familia del novio','Amigos','Trabajo','Peques'])].sort((a,b)=>a.localeCompare(b,'es'));
+  const NEW = '\u0000nuevo';
+  const group = h('select',{id:'f-group', onchange:() => { const on = group.value===NEW; newBox.hidden = !on; newGroup.required = on; if (on) newGroup.focus(); }},
+    h('option',{value:''},'Sin grupo'), names.map(x => h('option',{value:x, selected:g.group===x},x)), h('option',{value:NEW},'+ Nuevo grupo…'));
+  const newGroup = h('input',{id:'f-newgroup', maxlength:'40', autocomplete:'off'});
+  const newBox = h('label',{hidden:true},'Nombre del nuevo grupo',newGroup);
+  const menu = h('select',{id:'f-menu'}, MENUS.map(m => h('option',{value:m, selected:g.menu===m},m)));
+  const status = h('select',{id:'f-status'}, Object.entries(STATUS).map(([v,l]) => h('option',{value:v, selected:g.status===v},l)));
+  const others = Object.keys(S.guests).filter(o => o!==id).sort(byName);
+  const boxes = others.map(o => h('input',{type:'checkbox', value:o, checked:!!S.guests[id] && hates(id,o)}));
+  const form = h('form',{onsubmit:e => {
+      e.preventDefault();
+      const n = name.value.trim(); if (!n) return;
+      const key = S.guests[id] ? id : uid();
+      const avoid = boxes.filter(b=>b.checked).map(b=>b.value);
+      change(() => {
+        S.guests[key] = {...g, name:n, group:(group.value===NEW ? newGroup.value : group.value).trim(), menu:menu.value, status:status.value, avoid};
+        if (status.value==='no'){ S.guests[key].table=null; S.guests[key].seat=null; }
+        others.forEach(o => { const x = S.guests[o]; if ((x.avoid||[]).includes(key)) x.avoid = x.avoid.filter(a=>a!==key); });
+      });
+      if (S.guests[id]) $('dlg').close();
+      else { editGuest(null); toast(`${n} está en la lista.`); }
+    }},
+    h('label',null,'Nombre',name),
+    h('label',null,'Grupo',group), newBox,
+    h('label',null,'Menú',menu), h('label',null,'Asistencia',status),
+    others.length ? h('div',null, h('p',{class:'note'},'No sentar en la misma mesa que:'), h('div',{class:'checks'}, others.map((o,i)=>h('label',null,boxes[i],S.guests[o].name)))) : null,
+    h('div',{class:'row'},
+      S.guests[id] ? h('button',{type:'button', onclick:()=>{ change(()=>{ delete S.guests[id]; selected=null; Object.values(S.guests).forEach(x=>x.avoid=(x.avoid||[]).filter(a=>a!==id)); }); $('dlg').close(); toast(`${g.name} fuera de la lista.`, true); }},'Eliminar') : null,
+      closeBtn(S.guests[id]?'Cancelar':'Terminar'),
+      h('button',{class:'primary'}, S.guests[id]?'Guardar':'Añadir')));
+  dialog(S.guests[id]?'Editar invitado':'Nuevo invitado', form);
+  name.focus();
+}
+
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function parseList(text){
+  return text.split(/\r?\n/).filter(l=>l.trim()).map(line => {
+    const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+    const [name='', group='', menu=''] = line.split(sep).map(c=>c.trim().replace(/^"(.*)"$/,'$1'));
+    const m = norm(menu);
+    return {name:name.slice(0,60), group:group.slice(0,40),
+      menu: !m ? 'Normal' : MENUS.find(x=>norm(x)===m) || (m.includes('celiac')||m.includes('gluten')?'Sin gluten':m.includes('vegan')?'Vegano':m.includes('veget')?'Vegetariano':m.includes('lactos')?'Sin lactosa':/nin|infantil/.test(m)?'Infantil':'Otro'),
+      status:'si', table:null, seat:null, avoid:[]};
+  }).filter(g => g.name && !/^(nombre|invitado)s?$/i.test(g.name));
+}
+let pasteDraft = '';
+function importDialog(){
+  if (mode==='loading') return;
+  const area = h('textarea',{id:'f-paste', rows:'9', placeholder:'Ana García, Familia novia, Vegetariano\nLuis Pérez, Amigos\nMarta Sol', oninput:e=>pasteDraft=e.target.value});
+  area.value = pasteDraft;
+  const file = h('input',{type:'file', id:'f-file', accept:'.csv,.txt,.tsv', onchange:async e => { const f=e.target.files[0]; if (f){ area.value = pasteDraft = await f.text(); } }});
+  dialog('Pegar lista de invitados', h('form',{onsubmit:e => {
+      e.preventDefault();
+      const have = new Set(Object.values(S.guests).map(g=>norm(g.name)));
+      const all = parseList(area.value), fresh = all.filter(g => !have.has(norm(g.name)) && have.add(norm(g.name)));
+      if (!all.length){ toast('Escribe al menos un nombre.'); return; }
+      change(() => fresh.forEach(g => S.guests[uid()] = g));
+      pasteDraft=''; $('dlg').close();
+      toast(`${fresh.length} añadidos` + (all.length>fresh.length ? `, ${all.length-fresh.length} repetidos sin añadir.` : '.'), true);
+    }},
+    h('p',{class:'note'},'Un invitado por línea: nombre, grupo, menú. El grupo y el menú son opcionales. Puedes pegar las columnas directamente desde Excel o Google Sheets.'),
+    area, h('label',null,'O sube un archivo CSV',file),
+    h('div',{class:'row'}, closeBtn(), h('button',{class:'primary'},'Añadir a la lista'))));
+  area.focus();
+}
+
+/* ---------- exportar ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function textList(){
+  const {map, placed} = seating(), out = [S.meta.title, ''];
+  for (const [id,t] of Object.entries(S.tables).filter(x=>x[1].seats).sort((a,b)=>a[1].name.localeCompare(b[1].name,'es',{numeric:true}))){
+    const ids = map[id].filter(Boolean);
+    out.push(`${t.name} (${ids.length})`);
+    ids.forEach(g => out.push(`  - ${S.guests[g].name}${S.guests[g].menu!=='Normal'?' ['+S.guests[g].menu+']':''}`));
+    out.push('');
+  }
+  const loose = Object.keys(S.guests).filter(g => S.guests[g].status!=='no' && !placed.has(g));
+  if (loose.length) out.push(`Sin mesa (${loose.length})`, ...loose.map(g=>'  - '+S.guests[g].name), '');
+  const menus = {};
+  Object.values(S.guests).filter(g=>g.status!=='no').forEach(g => menus[g.menu]=(menus[g.menu]||0)+1);
+  out.push('Menús', ...Object.entries(menus).map(([m,n])=>`  ${m}: ${n}`));
+  return out.join('\n');
+}
+function sheet(){
+  const {map, placed} = seating();
+  const tables = Object.entries(S.tables).filter(x=>x[1].seats).sort((a,b)=>a[1].name.localeCompare(b[1].name,'es',{numeric:true}));
+  const menus = {}; Object.values(S.guests).filter(g=>g.status!=='no').forEach(g => menus[g.menu]=(menus[g.menu]||0)+1);
+  return `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>${esc(S.meta.title)}</title>
+<style>body{font:14px Georgia,serif;margin:24px;color:#111}h1,h2{font-weight:400;font-style:italic}.g{columns:3 220px}section{break-inside:avoid;border-top:2px solid #111;margin-bottom:18px}h3{margin:6px 0}ol,ul{margin:0;padding-left:20px}ul{list-style:none;padding:0}.p{break-before:page}</style>
+<h1>${esc(S.meta.title)}</h1><h2>Mesas</h2><div class="g">${tables.map(([id,t]) => `<section><h3>${esc(t.name)}</h3><ol>${map[id].filter(Boolean).map(g=>`<li>${esc(S.guests[g].name)}${S.guests[g].menu!=='Normal'?` <small>(${esc(S.guests[g].menu)})</small>`:''}</li>`).join('')}</ol></section>`).join('')}</div>
+<h2 class="p">¿Dónde me siento?</h2><div class="g"><ul>${[...placed].sort(byName).map(g=>`<li>${esc(S.guests[g].name)} … <b>${esc(S.tables[S.guests[g].table].name)}</b></li>`).join('')}</ul></div>
+<h2>Menús para el catering</h2><ul>${Object.entries(menus).map(([m,n])=>`<li>${esc(m)}: ${n}</li>`).join('')}</ul></html>`;
+}
+function csv(){
+  const {placed} = seating();
+  const cell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'"+v; return `"${v.replace(/"/g,'""')}"`; };
+  return '\ufeff' + [['Nombre','Grupo','Menú','Asistencia','Mesa','Silla'], ...Object.keys(S.guests).sort(byName).map(id => {
+    const g = S.guests[id];
+    return [g.name, g.group, g.menu, STATUS[g.status], placed.has(id)?S.tables[g.table].name:'', placed.has(id)?g.seat+1:''];
+  })].map(r=>r.map(cell).join(';')).join('\r\n');
+}
+/* ---------- PDF ---------- */
+// las fuentes del PDF solo tienen alfabeto latino occidental
+const latin = s => String(s).normalize('NFC').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/ł/g,'l').replace(/Ł/g,'L')
+  .replace(/[^\x20-\x7e\xa0-\xff]/gu, c => { const b = c.normalize('NFD').replace(/[\u0300-\u036f]/g,''); return /^[\x20-\x7e]+$/.test(b) ? b : '?'; });
+function pdf(){
+  const doc = new window.jspdf.jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  const {map, placed} = seating();
+  const font = (size, style='normal', face='helvetica', grey=25) => { doc.setFont(face, style); doc.setFontSize(size); doc.setTextColor(grey); };
+  // escribe en una línea, reduciendo la letra y recortando si no cabe
+  const fit = (text, x, y, max, size, style, face, opts={align:'center', baseline:'middle'}, grey) => {
+    font(size, style, face, grey);
+    let t = latin(text);
+    while (size > 5 && doc.getTextWidth(t) > max) doc.setFontSize(size -= .5);
+    if (doc.getTextWidth(t) > max){ while (t.length > 1 && doc.getTextWidth(t+'..') > max) t = t.slice(0,-1); t += '..'; }
+    doc.text(t, x, y, opts);
+  };
+
+  /* página 1: el plano */
+  const items = Object.entries(S.tables).map(([id,t]) => {
+    const g = geometry(t);
+    return {id, t, g, hx:Math.max(g.w/2, ...g.pts.map(p=>Math.abs(p[0])+35)), hy:Math.max(g.h/2, ...g.pts.map(p=>Math.abs(p[1])+21))};
+  }).sort((a,b) => (a.t.shape!=='floor') - (b.t.shape!=='floor'));
+  const x0 = items.length ? Math.min(...items.map(i=>i.t.x-i.hx)) : 0, x1 = items.length ? Math.max(...items.map(i=>i.t.x+i.hx)) : 1240;
+  const y0 = items.length ? Math.min(...items.map(i=>i.t.y-i.hy)) : 0, y1 = items.length ? Math.max(...items.map(i=>i.t.y+i.hy)) : 880;
+  const k = Math.min(277/(x1-x0), 170/(y1-y0), .3);
+  const X = u => 10 + (277-(x1-x0)*k)/2 + (u-x0)*k, Y = v => 24 + (170-(y1-y0)*k)/2 + (v-y0)*k;
+  fit(S.meta.title, 10, 14, 180, 22, 'italic', 'times', {});
+  font(9,'normal','helvetica',100);
+  const going = Object.values(S.guests).filter(g=>g.status!=='no').length;
+  doc.text(`${placed.size} sentados · ${going-placed.size} sin mesa`, 287, 14, {align:'right'});
+  doc.setLineWidth(.25);
+  for (const {id,t,g} of items){
+    const cx = X(t.x), cy = Y(t.y), w = g.w*k, hh = g.h*k;
+    doc.setDrawColor(110); doc.setFillColor(255);
+    if (t.shape==='floor'){
+      doc.setLineDashPattern([1.5,1.5],0); doc.rect(cx-w/2, cy-hh/2, w, hh); doc.setLineDashPattern([],0);
+      fit(t.name, cx, cy, w-4, 14, 'italic', 'times');
+      continue;
+    }
+    if (t.shape==='round') doc.circle(cx, cy, w/2, 'FD');
+    else doc.roundedRect(cx-w/2, cy-hh/2, w, hh, 1.5, 1.5, 'FD');
+    fit(t.name, cx, cy-1.6, w-2, 12, 'italic', 'times');
+    fit(`${map[id].filter(Boolean).length} de ${t.seats}`, cx, cy+2.6, w-2, 7, 'normal', 'helvetica', undefined, 100);
+    g.pts.forEach(([dx,dy],i) => {
+      const x = cx+dx*k, y = cy+dy*k, p = map[id][i] && S.guests[map[id][i]];
+      if (!p){
+        doc.setLineDashPattern([.7,.7],0); doc.setDrawColor(140); doc.circle(x, y, 14*k); doc.setLineDashPattern([],0);
+        fit(String(i+1), x, y, 28*k, 7, 'normal', 'helvetica', undefined, 120);
+        return;
+      }
+      const cw = 70*k, ch = 42*k;
+      let f = first(p.name), rest = p.name.startsWith(f) ? p.name.slice(f.length).trim() : '', strong = false;
+      if (!rest && f.includes(' ')){ [f, rest] = [f.split(' ')[0], f.slice(f.indexOf(' ')+1)]; strong = true; }
+      doc.setFillColor(255); doc.setDrawColor(colorOf(p)); doc.setLineWidth(.5);
+      doc.roundedRect(x-cw/2, y-ch/2, cw, ch, ch*.35, ch*.35, 'FD');
+      doc.setLineWidth(.25);
+      fit(f, x, y+(rest?-1.2:.2), cw-2, 8, 'bold', 'helvetica');
+      if (rest) fit(rest, x, y+2, cw-2, strong?8:7, strong?'bold':'normal', 'helvetica', undefined, strong?25:90);
+    });
+  }
+  let lx = 10, ly = 200;
+  for (const name of groups().filter(n => [...placed].some(id => (S.guests[id].group||'Sin grupo')===n))){
+    font(8);
+    const label = latin(name), width = doc.getTextWidth(label)+10;
+    if (lx+width > 287){ lx = 10; ly += 4.5; }
+    doc.setFillColor(colorMap[name]); doc.rect(lx, ly-2.4, 2.8, 2.8, 'F'); doc.text(label, lx+4, ly);
+    lx += width;
+  }
+
+  /* páginas siguientes: listas en tres columnas */
+  const W = 58, BOTTOM = 285;
+  let col = 0, y = 0, title = '';
+  const page = () => { doc.addPage('a4','portrait'); col = 0; y = 26; fit(title, 10, 16, 190, 18, 'italic', 'times', {}); };
+  const next = () => { if (++col > 2) page(); else y = 26; };
+  const section = (name, blocks) => {
+    title = name; page();
+    for (const {head, lines} of blocks){
+      font(9);
+      const rows = lines.flatMap(([left, right]) => doc.splitTextToSize(latin(left), right ? W-20 : W).map((t,i) => [t, i ? '' : right]));
+      const height = (head?6:0) + rows.length*4.4;
+      if (y+height > BOTTOM && (height <= BOTTOM-26 || y > BOTTOM-16)) next();
+      if (head){ fit(head, 10+col*66, y, W, 11, 'bold', 'helvetica', {}); y += 6; }
+      for (const [left, right] of rows){
+        if (y > BOTTOM) next();
+        font(9); doc.text(left, 10+col*66, y);
+        if (right) fit(right, 10+col*66+W, y, 18, 9, 'bold', 'helvetica', {align:'right'});
+        y += 4.4;
+      }
+      y += 5;
+    }
+  };
+  const tables = Object.entries(S.tables).filter(x=>x[1].seats).sort((a,b)=>a[1].name.localeCompare(b[1].name,'es',{numeric:true}));
+  const label = g => S.guests[g].name + (S.guests[g].menu!=='Normal' ? ` (${S.guests[g].menu})` : '');
+  const loose = Object.keys(S.guests).filter(g => S.guests[g].status!=='no' && !placed.has(g)).sort(byName);
+  section('Invitados por mesa', [
+    ...tables.map(([id,t]) => ({head:`${t.name} (${map[id].filter(Boolean).length})`, lines:map[id].map((g,i) => g && [`${i+1}. ${label(g)}`]).filter(Boolean)})),
+    ...(loose.length ? [{head:`Sin mesa (${loose.length})`, lines:loose.map(g=>[label(g)])}] : [])
+  ]);
+  if (placed.size) section('¿Dónde me siento?', [{head:'', lines:[...placed].sort(byName).map(g => [S.guests[g].name, S.tables[S.guests[g].table].name])}]);
+  const menus = {}; Object.values(S.guests).filter(g=>g.status!=='no').forEach(g => menus[g.menu]=(menus[g.menu]||0)+1);
+  section('Menús para el catering', [
+    {head:'Total', lines:Object.entries(menus).map(([m,n])=>[`${m}: ${n}`])},
+    ...tables.map(([id,t]) => ({head:t.name, lines:map[id].filter(g => g && S.guests[g].menu!=='Normal').map(g=>[`${S.guests[g].name}: ${S.guests[g].menu}`])})).filter(b=>b.lines.length)
+  ]);
+  return doc.output('blob');
+}
+async function save(filename, data){
+  try {
+    if (downloads) await downloads.save({filename, data});
+    else if (!window.claude?.use) { const a = h('a',{href:URL.createObjectURL(new Blob([data])), download:filename}); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000); }
+    else toast('Las descargas no están disponibles aquí. Usa «Copiar lista».');
+  } catch (e) { if (e.code!=='declined') toast('No se ha podido descargar. Inténtalo de nuevo.'); }
+}
+function restore(text){
+  let d;
+  try {
+    d = JSON.parse(text);
+    const obj = o => o && typeof o==='object' && !Array.isArray(o);
+    if (!obj(d.guests) || !obj(d.tables) || !obj(d.meta)) throw 0;
+    if (!Object.values(d.guests).every(g => obj(g) && typeof g.name==='string') || !Object.values(d.tables).every(t => obj(t) && Number.isInteger(t.seats) && t.seats>=0 && t.seats<=30)) throw 0;
+    if (![...Object.keys(d.guests), ...Object.keys(d.tables)].every(k => /^[\w-]{1,40}$/.test(k))) throw 0;
+  } catch { toast('Ese archivo no es una copia de este plano.'); return; }
+  mode = 'real'; change(() => { S = d; }); $('dlg').close(); toast('Copia restaurada.', true);
+}
+$('export').onclick = () => {
+  const out = h('textarea',{id:'f-out', rows:'8', readonly:true, hidden:true, 'aria-label':'Lista por mesas'});
+  dialog('Exportar', h('form',{onsubmit:e=>e.preventDefault()},
+    h('button',{class:'primary', onclick:()=>{
+      if (!window.jspdf){ toast('No se ha podido cargar el generador de PDF. Recarga la página.'); return; }
+      let file;
+      try { file = pdf(); } catch (e) { console.error(e); toast('No se ha podido crear el PDF.'); return; }
+      save('plano-de-mesas.pdf', file);
+    }},'Descargar plano en PDF'),
+    h('p',{class:'note'},'El dibujo del salón, la lista por mesas, un índice alfabético para la entrada y los menús para el catering.'),
+    h('button',{onclick:()=>save('plano-de-mesas.html', sheet())},'Descargar hoja web (HTML)'),
+    h('button',{onclick:()=>save('invitados.csv', csv())},'Descargar Excel (CSV)'),
+    h('button',{onclick:async e=>{ const t=textList(); try { await navigator.clipboard.writeText(t); e.target.textContent='Copiada'; } catch { out.value=t; out.hidden=false; out.select(); } }},'Copiar lista por mesas'),
+    out,
+    h('button',{onclick:()=>save('copia-plano.json', JSON.stringify(S))},'Descargar copia de seguridad'),
+    h('label',null,'Restaurar una copia (sustituye el plano actual)', h('input',{type:'file', id:'f-restore', accept:'.json', onchange:async e=>{ const f=e.target.files[0]; if (f) restore(await f.text()); }})),
+    closeBtn('Cerrar')));
+};
+
+/* ---------- interacción ---------- */
+$('add').onclick = () => mode==='demo' ? startReal(()=>editGuest(null)) : editGuest(null);
+$('import').onclick = () => mode==='demo' ? startReal() : importDialog();
+$('auto').onclick = autoSeat;
+document.querySelectorAll('[data-new]').forEach(b => b.onclick = () => addTable(b.dataset.new));
+$('q').oninput = $('filter').onchange = () => renderList(seating());
+$('title').onchange = e => change(() => S.meta.title = e.target.value.trim().slice(0,60) || 'Nuestra boda');
+function setTab(t){
+  document.body.dataset.tab = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab===t)));
+  applyZoom();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+
+let drag = null, swallow = false;
+document.addEventListener('pointerdown', e => {
+  swallow = false;
+  if (e.button || mode==='loading') return;
+  const top = e.target.closest('.top'), guest = e.target.closest('[data-guest]');
+  if (top) drag = {kind:'table', id:top.dataset.table, el:top.parentElement, x:e.clientX, y:e.clientY};
+  else if (guest && e.pointerType!=='touch') drag = {kind:'guest', id:guest.dataset.guest, x:e.clientX, y:e.clientY};
+});
+function dropTarget(e){ return document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-table],[data-drop]'); }
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+  if (!drag.moved && Math.hypot(dx,dy) < 6) return;
+  drag.moved = true;
+  e.preventDefault();
+  if (drag.kind==='table'){
+    const t = S.tables[drag.id]; if (!t) return;
+    const z = $('sizer').offsetWidth/1240;
+    drag.nx = Math.round(Math.min(1220, Math.max(20, t.x+dx/z)));
+    drag.ny = Math.round(Math.min(860, Math.max(20, t.y+dy/z)));
+    drag.el = $('plan').querySelector(`.top[data-table="${CSS.escape(drag.id)}"]`)?.parentElement || drag.el;
+    drag.el.style.left = drag.nx+'px'; drag.el.style.top = drag.ny+'px';
+  } else {
+    drag.ghost ||= document.body.appendChild(h('div',{id:'ghost'}, S.guests[drag.id]?.name || ''));
+    drag.ghost.style.left = e.clientX+'px'; drag.ghost.style.top = e.clientY+'px';
+    document.querySelector('.over')?.classList.remove('over');
+    dropTarget(e)?.classList.add('over');
+  }
+});
+function endDrag(e){
+  if (!drag) return;
+  const d = drag; drag = null;
+  d.ghost?.remove();
+  document.querySelector('.over')?.classList.remove('over');
+  if (!d.moved) return;
+  swallow = true;
+  if (d.kind==='table'){
+    if (e.type==='pointerup' && S.tables[d.id] && d.nx != null) change(() => { S.tables[d.id].x=d.nx; S.tables[d.id].y=d.ny; });
+    else render();
+  } else if (e.type==='pointerup' && S.guests[d.id]) {
+    const t = dropTarget(e);
+    if (t?.dataset.table && S.tables[t.dataset.table]?.seats) place(d.id, t.dataset.table, t.dataset.seat != null ? +t.dataset.seat : null);
+    else if (t?.dataset.drop && S.guests[d.id].table) unseat(d.id);
+  }
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+
+document.addEventListener('click', e => {
+  if (swallow){ swallow = false; e.stopPropagation(); return; }
+  if (e.target.closest('dialog,#selbar,#toast,#panel')) return;
+  const seat = e.target.closest('.seat'), top = e.target.closest('.top'), card = e.target.closest('.card');
+  if (seat){
+    if (selected && selected !== seat.dataset.guest) place(selected, seat.dataset.table, +seat.dataset.seat);
+    else if (seat.dataset.guest){ selected = selected ? null : seat.dataset.guest; render(); }
+    else { openTable = seat.dataset.table; render(); }
+  } else if (top){
+    const id = top.dataset.table;
+    if (selected && S.tables[id].seats) place(selected, id, null);
+    else { openTable = openTable===id ? null : id; render(); }
+  } else if (card){
+    selected = selected===card.dataset.guest ? null : card.dataset.guest;
+    openTable = null;
+    if (selected && matchMedia('(max-width:800px)').matches) setTab('plan');
+    render();
+  }
+}, true);
+document.addEventListener('dblclick', e => { const g = e.target.closest('[data-guest]'); if (g) editGuest(g.dataset.guest); });
+document.addEventListener('keydown', e => {
+  if ($('dlg').open) return;
+  if (e.key==='Escape'){ selected = openTable = null; render(); return; }
+  const top = e.target.closest?.('.top'), dir = {ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];
+  if (top && dir){ e.preventDefault(); const t = S.tables[top.dataset.table]; change(()=>{ t.x=Math.min(1220,Math.max(20,t.x+dir[0])); t.y=Math.min(860,Math.max(20,t.y+dir[1])); }); }
+});
+
+/* ---------- arranque ---------- */
+function showDemo(){ mode='demo'; S = demo(); render(); }
+function startLocal(){
+  store = 'local';
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(LS)); } catch {}
+  if (d?.guests && d?.tables && d?.meta){ S = d; mode='real'; render(); } else showDemo();
+}
+async function start(){
+  render();
+  if (!window.claude?.use) return startLocal();
+  window.claude.use('downloads').then(d => downloads = d).catch(()=>{});
+  db = await window.claude.use('db').catch(()=>null);
+  if (!db) return startLocal();
+  store = 'db';
+  const got = {}, timer = setTimeout(()=>{ slow = true; renderBanner(); }, 10000);
+  const incoming = () => {
+    if (!got.meta || !got.guests || !got.tables) return;
+    const has = got.meta.data || Object.keys(got.guests.data).length || Object.keys(got.tables.data).length;
+    const sure = !got.meta.cache && !got.guests.cache && !got.tables.cache;
+    if (sure){ clearTimeout(timer); slow = false; }
+    if (!has){ if (mode==='loading' && sure) showDemo(); return; }
+    const remote = {meta: got.meta.data || {title:'Nuestra boda'}, guests: got.guests.data, tables: got.tables.data};
+    if (mode!=='real'){ mode='real'; S = clone(remote); history = []; selected = openTable = null; saved = {}; for (const [p,v] of Object.entries(flat(S))) saved[p]=stable(v); render(); return; }
+    const theirs = flat(remote), mine = flat(S);
+    let dirty = false;
+    for (const p of new Set([...Object.keys(theirs), ...Object.keys(mine)])){
+      if (queue.has(p) || active.has(p)) continue;
+      const j = p in theirs ? stable(theirs[p]) : undefined;
+      if (j === (p in mine ? stable(mine[p]) : undefined)) continue;
+      if (j === undefined && (!sure || p==='meta/plan')) continue;
+      dirty = true;
+      const [col,id] = p.split('/');
+      if (j === undefined){ delete S[col][id]; delete saved[p]; }
+      else { if (col==='meta') S.meta = JSON.parse(j); else S[col][id] = JSON.parse(j); saved[p] = j; }
+    }
+    if (dirty){ history = []; render(); }
+  };
+  const fail = () => { clearTimeout(timer); slow = true; renderBanner(); toast('Se ha perdido el acceso a los datos guardados. Recarga la página.'); };
+  db.doc('meta/plan').onSnapshot(s => { got.meta = {data: s.exists ? clone(s.data()) : null, cache: s.metadata.fromCache}; incoming(); }, fail);
+  for (const col of ['guests','tables']) db.collection(col).onSnapshot(s => {
+    got[col] = {data: Object.fromEntries(s.docs.map(d => [d.id, clone(d.data())])), cache: s.metadata.fromCache}; incoming();
+  }, fail);
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({q:$('q').value, filter:$('filter').value, zoom, paste:pasteDraft}));
+const boot = d => { $('q').value = d.q||''; $('filter').value = d.filter||'unseated'; zoom = d.zoom||null; pasteDraft = d.paste||''; start(); };
+hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
+})();
+</script>
+</body>
+</html>
